@@ -86,6 +86,10 @@ class _LoginPageState extends State<LoginPage> {
             // Use for: Showing/hiding widgets, changing colors, etc.
             builder: (context, state) {
               final isLoading = state is LoginLoading;
+              final isGoogleLoading =
+                  state is LoginLoading && state.isGoogle == true;
+              final isEmailLoading =
+                  state is LoginLoading && state.isGoogle == false;
 
               return SingleChildScrollView(
                 padding: const EdgeInsets.all(24.0),
@@ -165,14 +169,43 @@ class _LoginPageState extends State<LoginPage> {
                       // Login Button
                       PrimaryButton(
                         text: 'Login',
-                        onPressed: _handleLogin,
-                        isLoading: isLoading,
+                        onPressed: isLoading ? null : _handleLogin,
+                        isLoading: isEmailLoading,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Divider
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Divider(color: Colors.grey[400]),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8.0),
+                            child: Text('or'),
+                          ),
+                          Expanded(
+                            child: Divider(color: Colors.grey[400]),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Google Login Button (fake)
+                      PrimaryButton(
+                        text: 'Continue with Google',
+                        onPressed: isLoading
+                            ? null
+                            : () => context
+                                .read<LoginCubit>()
+                                .loginWithGoogle(),
+                        isLoading: isGoogleLoading,
                       ),
                       const SizedBox(height: 16),
 
                       // Helper Text
                       Text(
-                        'Demo: test@example.com / password123',
+                        'Demo: test@example.com / password123\nGoogle login is mocked and always succeeds',
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey[600],

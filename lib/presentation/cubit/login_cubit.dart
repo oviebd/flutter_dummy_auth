@@ -22,6 +22,19 @@ import 'login_state.dart';
 /// - Can't reuse logic in other screens
 /// - No centralized state management
 /// 
+/// Why Unified Repository?
+/// - Simpler: LoginCubit only depends on one interface
+/// - Flexible: Parent (main.dart) decides which implementation to inject
+/// - Testable: Can inject mock repository easily
+/// - Maintainable: Implementation can be composite (delegates to specific repos)
+/// 
+/// The AuthRepository interface provides a unified contract, while the
+/// implementation (AuthRepositoryImpl) can delegate to specific repositories
+/// (EmailAuthRepository, GoogleAuthRepository) internally. This gives us:
+/// - Simple interface for LoginCubit
+/// - Separation of concerns in implementation
+/// - Easy to test and maintain
+/// 
 /// Common Beginner Mistakes:
 /// 1. ❌ Calling repository in UI: loginButton.onPressed(() => repository.login())
 /// 2. ❌ Using setState in Cubit: setState(() { ... }) - NO! Use emit()
@@ -32,11 +45,14 @@ import 'login_state.dart';
 class LoginCubit extends Cubit<LoginState> {
   final AuthRepository _authRepository;
 
-  /// Constructor: Inject repository (dependency injection)
+  /// Constructor: Inject unified repository (dependency injection)
   /// 
   /// Why inject? Easy to test (can pass mock repository)
-  LoginCubit({required AuthRepository authRepository})
-      : _authRepository = authRepository,
+  /// Why unified? Simpler interface - parent decides which implementation to inject
+  /// The implementation can be composite (delegates to specific repos) or mock
+  LoginCubit({
+    required AuthRepository authRepository,
+  })  : _authRepository = authRepository,
         super(const LoginInitial());
 
   /// Login method: Called by UI when user taps login button
@@ -64,10 +80,11 @@ class LoginCubit extends Cubit<LoginState> {
     }
 
     // Step 2: Emit loading state (UI will show loading indicator)
-    emit(const LoginLoading());
+    emit(const LoginLoading(isGoogle: false));
 
     try {
-      // Step 3: Call repository (this is async, takes time)
+      // Step 3: Call unified auth repository (this is async, takes time)
+      // The repository implementation decides how to handle this (delegates to EmailAuthRepository)
       final user = await _authRepository.login(
         email: email,
         password: password,
@@ -78,6 +95,23 @@ class LoginCubit extends Cubit<LoginState> {
     } catch (e) {
       // Step 5: Error occurred, emit error state
       // In real app, you might want to parse error and show user-friendly message
+      emit(LoginError(e.toString().replaceFirst('Exception: ', '')));
+    }
+  }
+
+  /// Google login (social)
+  ///
+  /// Uses unified auth repository. The implementation (AuthRepositoryImpl)
+  /// delegates to GoogleAuthRepository internally, maintaining separation
+  /// while providing a simple interface.
+  Future<void> loginWithGoogle() async {
+    emit(const LoginLoading(isGoogle: true));
+    try {
+      // Call unified auth repository
+      // The repository implementation decides how to handle this (delegates to GoogleAuthRepository)
+      final user = await _authRepository.loginWithGoogle();
+      emit(LoginSuccess(user));
+    } catch (e) {
       emit(LoginError(e.toString().replaceFirst('Exception: ', '')));
     }
   }

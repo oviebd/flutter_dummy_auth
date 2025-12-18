@@ -1,60 +1,70 @@
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
-import '../models/user_model.dart';
-import '../services/auth_api_service.dart';
+import '../../domain/repositories/email_auth_repository.dart';
+import '../../domain/repositories/google_auth_repository.dart';
 
-/// DATA LAYER - AuthRepositoryImpl
+/// DATA LAYER - AuthRepositoryImpl (Composite Implementation)
 /// 
-/// WHAT: Implements the AuthRepository interface from domain layer
-/// WHY: This is where we connect domain (what we need) to data (how we get it)
+/// WHAT: Unified implementation that delegates to specific repositories
+/// WHY: Provides a single repository for LoginCubit while maintaining separation
 /// 
-/// Architecture Pattern: Repository Implementation
+/// Architecture Pattern: Composite/Facade Pattern
 /// 
 /// Key Responsibilities:
-/// 1. Call API service to get data
-/// 2. Convert Model → Entity (data layer → domain layer)
-/// 3. Handle errors and map them appropriately
+/// 1. Implements unified AuthRepository interface
+/// 2. Delegates email/password login to EmailAuthRepository
+/// 3. Delegates Google login to GoogleAuthRepository
+/// 4. Acts as a facade - LoginCubit sees one interface, but implementation is separated
 /// 
-/// Why "Impl"? It's the implementation of the abstract repository
+/// Benefits:
+/// - LoginCubit only needs one repository (simpler)
+/// - Parent decides which implementation to inject
+/// - Can easily swap implementations (composite, mock, etc.)
+/// - Maintains separation: specific repos still exist for granular control
 /// 
 /// Flow:
-/// Cubit calls: repository.login(email, password)
+/// LoginCubit calls: authRepository.login(...)
 /// ↓
-/// This class: calls apiService.login(email, password)
+/// This class: delegates to emailAuthRepository.login(...)
 /// ↓
-/// ApiService: returns UserModel (data format)
+/// EmailAuthRepositoryImpl: handles email/password auth
+/// 
+/// LoginCubit calls: authRepository.loginWithGoogle()
 /// ↓
-/// This class: converts UserModel → User (domain format)
+/// This class: delegates to googleAuthRepository.loginWithGoogle()
 /// ↓
-/// Returns: User entity to Cubit
+/// GoogleAuthRepositoryImpl: handles Google OAuth
 
 class AuthRepositoryImpl implements AuthRepository {
-  final AuthApiService _apiService;
+  final EmailAuthRepository _emailAuthRepository;
+  final GoogleAuthRepository _googleAuthRepository;
 
-  /// Why constructor injection? Makes testing easy (can pass mock service)
-  AuthRepositoryImpl({AuthApiService? apiService})
-      : _apiService = apiService ?? AuthApiService();
+  /// Constructor: Inject specific repositories (dependency injection)
+  /// 
+  /// Why inject? Makes testing easy (can pass mock repositories)
+  /// Why composite? Provides unified interface while maintaining separation
+  AuthRepositoryImpl({
+    required EmailAuthRepository emailAuthRepository,
+    required GoogleAuthRepository googleAuthRepository,
+  })  : _emailAuthRepository = emailAuthRepository,
+        _googleAuthRepository = googleAuthRepository;
 
   @override
   Future<User> login({
     required String email,
     required String password,
   }) async {
-    try {
-      // Call API service (data layer)
-      final UserModel userModel = await _apiService.login(
-        email: email,
-        password: password,
-      );
+    // Delegate to email auth repository
+    return _emailAuthRepository.login(
+      email: email,
+      password: password,
+    );
+  }
 
-      // Convert Model → Entity (data → domain)
-      // Why convert? Domain layer shouldn't know about Models
-      // Domain only works with Entities
-      return userModel.toEntity();
-    } catch (e) {
-      // Re-throw with context (in real app, might map API errors to domain errors)
-      throw Exception('Login failed: ${e.toString()}');
-    }
+  @override
+  Future<User> loginWithGoogle() async {
+    // Delegate to Google auth repository
+    return _googleAuthRepository.loginWithGoogle();
   }
 }
 

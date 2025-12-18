@@ -570,3 +570,4 @@ testWidgets('shows loading indicator when loading', (tester) async {
 
 **Remember:** Architecture is about making code maintainable and testable. Start simple, refactor when needed!
 
+

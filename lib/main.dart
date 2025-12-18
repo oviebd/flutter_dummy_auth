@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'core/routes/app_routes.dart';
 import 'data/repositories/auth_repository_impl.dart';
+import 'data/repositories/email_auth_repository_impl.dart';
+import 'data/repositories/google_auth_repository_impl.dart';
 import 'domain/repositories/auth_repository.dart';
+import 'domain/repositories/email_auth_repository.dart';
+import 'domain/repositories/google_auth_repository.dart';
 import 'presentation/cubit/login_cubit.dart';
 import 'presentation/pages/home_page.dart';
 import 'presentation/pages/login_page.dart';
@@ -15,15 +19,22 @@ import 'presentation/pages/login_page.dart';
 /// Key Concepts:
 /// 1. BlocProvider: Provides Cubit to widget tree (dependency injection)
 /// 2. MaterialApp: Root widget, configures routing
-/// 3. Dependency Injection: Create repository → create cubit → provide to app
+/// 3. Dependency Injection: Create repositories → create cubit → provide to app
 /// 
 /// Architecture Setup:
-/// Repository → Cubit → BlocProvider → App
+/// Specific Repositories → Composite Repository → Cubit → BlocProvider → App
 /// 
 /// Why BlocProvider?
 /// - Makes Cubit available to all child widgets
 /// - Manages Cubit lifecycle (creates/disposes)
 /// - Single instance shared across app
+/// 
+/// Why This Structure?
+/// - Parent (this file) decides which repository implementation to inject
+/// - LoginCubit only depends on one interface (simpler)
+/// - Composite pattern: AuthRepositoryImpl delegates to specific repos
+/// - Easy to swap implementations (composite, mock, etc.)
+/// - Maintains separation: specific repos still exist for granular control
 
 void main() {
   runApp(const MyApp());
@@ -34,11 +45,24 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Create repository (data layer)
-    final AuthRepository authRepository = AuthRepositoryImpl();
+    // Step 1: Create specific repositories (data layer)
+    // Each auth method has its own repository (Single Responsibility Principle)
+    final EmailAuthRepository emailAuthRepository = EmailAuthRepositoryImpl();
+    final GoogleAuthRepository googleAuthRepository = GoogleAuthRepositoryImpl();
 
-    // Create cubit with repository (presentation layer)
-    final LoginCubit loginCubit = LoginCubit(authRepository: authRepository);
+    // Step 2: Create composite repository (unified interface)
+    // This delegates to specific repositories internally
+    // Parent decides which implementation to inject
+    final AuthRepository authRepository = AuthRepositoryImpl(
+      emailAuthRepository: emailAuthRepository,
+      googleAuthRepository: googleAuthRepository,
+    );
+
+    // Step 3: Create cubit with unified repository (presentation layer)
+    // LoginCubit only depends on one interface (simpler)
+    final LoginCubit loginCubit = LoginCubit(
+      authRepository: authRepository,
+    );
 
     return MaterialApp(
       title: 'Secure Login App',

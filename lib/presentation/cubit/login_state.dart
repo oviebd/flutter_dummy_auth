@@ -35,8 +35,14 @@ class LoginInitial extends LoginState {
 /// Loading state: Login request is in progress
 /// 
 /// Why separate state? UI needs to show loading indicator, disable button
+/// `isGoogle` lets UI know which button should show the spinner.
 class LoginLoading extends LoginState {
-  const LoginLoading();
+  final bool isGoogle;
+
+  const LoginLoading({this.isGoogle = false});
+
+  @override
+  List<Object?> get props => [isGoogle];
 }
 
 /// Success state: Login succeeded, we have user data

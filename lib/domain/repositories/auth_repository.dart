@@ -1,35 +1,40 @@
 import '../entities/user.dart';
 
-/// DOMAIN LAYER - AuthRepository Interface (Contract)
+/// DOMAIN LAYER - AuthRepository Interface (Unified Contract)
 /// 
-/// WHAT: Defines WHAT authentication operations we need
-/// WHY: Domain doesn't care HOW it's implemented (API, database, mock, etc.)
+/// WHAT: Unified interface for all authentication methods
+/// WHY: Provides a single abstraction for LoginCubit while maintaining separation
 /// 
-/// Architecture Pattern: Repository Pattern
+/// Architecture Pattern: Facade/Composite Pattern
 /// 
 /// Benefits:
-/// 1. Domain layer doesn't depend on data layer (dependency inversion)
-/// 2. Easy to swap implementations (mock for testing, real API for production)
-/// 3. Single source of truth for authentication logic
+/// 1. LoginCubit only depends on one interface (simpler)
+/// 2. Parent (main.dart) decides which implementation to inject
+/// 3. Can have composite implementation (delegates to specific repos)
+/// 4. Can have mock implementation for testing
+/// 5. Maintains separation: specific repos still exist for granular control
 /// 
-/// Flow Diagram:
-/// UI → Cubit → Repository (this interface) → RepositoryImpl → API Service
+/// Flow:
+/// LoginCubit → AuthRepository (this interface) → AuthRepositoryImpl (composite)
+///                                                      ↓
+///                                    EmailAuthRepository + GoogleAuthRepository
 /// 
-/// The Cubit only knows about this interface, not the implementation!
-/// This makes testing easy: we can create a FakeRepository for tests.
+/// This is a facade that provides a unified interface while the implementation
+/// can delegate to specific repositories internally.
 
 abstract class AuthRepository {
   /// Login with email and password
   /// Returns User on success, throws exception on failure
-  /// 
-  /// Why Future? Because network calls are asynchronous
-  /// Why throws? Because errors are exceptional cases
   Future<User> login({
     required String email,
     required String password,
   });
   
-  /// Future methods we'll add later:
+  /// Login with Google OAuth
+  /// Returns User on success, throws exception on failure
+  Future<User> loginWithGoogle();
+  
+  /// Future methods we can add:
   /// - Future<User> signup({required String email, required String password, required String name})
   /// - Future<void> logout()
   /// - Future<User?> getCurrentUser()
